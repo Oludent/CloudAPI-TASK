@@ -4,12 +4,14 @@ const PORT = 3000;
 
 const app = express();
 
-const getMessage = (req, res) => {
+
+
+app.get('/',(req, res) => {
     res.json({
         message: "CloudVault API is running"
     })
 
-};
+});
 
 
 const items = [{
@@ -50,13 +52,13 @@ const items = [{
 ];
 
 
-const getItems = (req, res)=>{
+app.get('/api/items', (req, res)=>{
     res.json(items)
-};
+});
 
 
 
-const getItem = (req, res)=>{
+app.get('/api/items/:id', (req, res)=>{
     const id = Number(req.params.id)
     const one = items.find((el)=> el.id === id)
 
@@ -65,11 +67,11 @@ const getItem = (req, res)=>{
     }
 
     res.json(one)
-};
+});
 
 
 
-const getItemByTypes = (req, res)=>{
+app.get('/api/items', (req, res)=>{
     const {type} = req.query;
 
     const filteredType = items.filter((el) => el.type === type)
@@ -80,32 +82,23 @@ const getItemByTypes = (req, res)=>{
             data: filteredType
         })
     
-};
+});
 
 
 
-const total = (req, res)=>{
-    const note = items.filter((el)=> el.type === 'note').length
-    const link = items.filter((el)=> el.type === 'link').length
+app.get('/api/stats', (req, res)=>{
+    const countedNote = items.filter((el)=> el.type === 'note').length
+    const countedLink = items.filter((el)=> el.type === 'link').length
 
     res.json({
-        note: note,
-        link: link
+        message: `Total Items retrieved are of ${items.length}`,
+        note: countedNote,
+        link: countedLink
     })
-};
+});
 
 
 
-
-app.get('/', getMessage);
-
-app.get('/get/items', getItems);
-
-app.get('/get/item/:id', getItem);
-
-app.get('/api/items', getItemByTypes);
-
-app.get('/api/stats', total);
 
 
 
