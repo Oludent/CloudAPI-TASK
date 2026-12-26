@@ -6,11 +6,10 @@ const app = express();
 
 
 
-app.get('/',(req, res) => {
+app.get('/', (req, res) => {
     res.json({
         message: "CloudVault API is running"
     })
-
 });
 
 
@@ -51,19 +50,31 @@ const items = [{
 },
 ];
 
+app.get('/api/items', (req, res) => {
+  const {type} = req.query;
 
-app.get('/api/items', (req, res)=>{
-    res.json(items)
+  if (type) {
+    const filteredItem = items.filter((el) => el.type === type)
+    return res.json(filteredItem)
+  };
+
+res.status(200).json({
+        message: `Total Items retrieved is:${items.length}`,
+        data: items
+    });
+
 });
 
 
 
+
 app.get('/api/items/:id', (req, res)=>{
-    const id = Number(req.params.id)
-    const one = items.find((el)=> el.id === id)
+    const id = Number(req.params.id);
+    
+    const one = items.find((el)=> el.id === id);
 
     if(!one ){
-        res.status(404).json({error: `Item not found`})
+        return res.status(404).json({error: `Item not found`})
     }
 
     res.json(one)
@@ -71,23 +82,12 @@ app.get('/api/items/:id', (req, res)=>{
 
 
 
-app.get('/api/items', (req, res)=>{
-    const {type} = req.query;
-
-    const filteredType = items.filter((el) => el.type === type)
-
-
-        res.json({
-            message: `Total found is:${filteredType.length}`,
-            data: filteredType
-        })
-    
-});
 
 
 
 app.get('/api/stats', (req, res)=>{
     const countedNote = items.filter((el)=> el.type === 'note').length
+
     const countedLink = items.filter((el)=> el.type === 'link').length
 
     res.json({
@@ -96,8 +96,6 @@ app.get('/api/stats', (req, res)=>{
         link: countedLink
     })
 });
-
-
 
 
 
