@@ -4,6 +4,8 @@ const PORT = 3000;
 
 const app = express();
 
+require('./db')
+
 const logger = require('./middleware/logger')
 const itemRouter = require('./routes/items')
 
@@ -14,6 +16,13 @@ app.use(itemRouter)
 
 
 
+
+app.use((err, req, res, next) => {
+  console.log(err.stack);
+ if(err){
+    return res.status(500).json({ massage: 'Internal Server Error' || err.mesaage });
+ }
+});
 
 
 

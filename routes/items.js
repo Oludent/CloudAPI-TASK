@@ -1,103 +1,69 @@
 const router = require('express').Router()
+const {statements} = require('../db')
 
 
-router.get('/', (req, res) => {
-    res.json({
-        message: "CloudVault API is running"
-    })
-});
-
-
-const items = [{
-    id: 1,
-    title: "DennisAPI",
-    type: "note",
-    content: "Hello World",
-    tag: ["study"]
-
-},
-{
-    id: 2,
-    title: "GoodiesAPI",
-    type: "link",
-    content: "https://goodiesapi.com",
-    tag: ["study"]
-
-},
-{
-    id: 3,
-    title: "VictorAPI",
-    type: "note",
-    content: "Hello World",
-
-},
-{
-    id: 4,
-    title: "CloudAPI",
-    type: "link",
-    content: "https://cloudapi.com"
-
-},
-{
-    id: 5,
-    title: "API",
-    type: "note",
-    content: "Hello World",
-    tag: ["study"]
-
-
-},
-];
 
 router.get('/api/items', (req, res) => {
-  const {type, tag} = req.query;
-
-  if (type) {
-    const filteredItem = items.filter((el) => el.type === type)
-    return res.json(filteredItem)
-  };
   
-  if (tag) {
-    const filterItem = items.filter((el) => el.tag && el.tag.includes(tag))
-    return res.json(filterItem)
-  };
 
-res.status(200).json({
-        message: `Total Items retrieved is:${items.length}`,
-        data: items
-    });
+  const search = req.query.search
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
+
+
+   
+    if (!Number.isInteger(page) || page < 1 ||
+        !Number.isInteger(limit) || limit < 1) {
+        return res.status(400).json({
+            message: 'Page and limit must be positive numbers and not a letter or a decimal'
+        });
+    }
+
+
+    if (limit > 50) {
+        return res.status(400).json({
+            message: 'Limit cannot exceed 50'
+        });
+    }
+
+  const offset =(page - 1) * limit
+
+
+    const searchTerm = `%${search}%`;
+
+    const total = statements.searchTotal.get(searchTerm).total
+
+    const items = statements.search.all(searchTerm, limit, offset)
+    
+
+    res.json({
+        message: 'Successful',
+        page: page,
+        limit: limit,
+        total: total,
+        items: items
+        
+    })
 
 });
-
-
 
 
 router.get('/api/items/:id', (req, res)=>{
-    const id = Number(req.params.id);
+    const id = Number(req.params.id)
 
-    const one = items.find((el)=> el.id === id);
+    const item = statements.getById.get(id);
 
-    if(!one ){
+    if(!item ){
         return res.status(404).json({error: `Item not found`})
     }
 
-    res.json(one)
-});
-
-
-
-
-router.get('/api/stats', (req, res)=>{
-    const countedNote = items.filter((el)=> el.type === 'note').length
-
-    const countedLink = items.filter((el)=> el.type === 'link').length
-
-    res.json({
-        message: `Total Items retrieved are of ${items.length}`,
-        note: countedNote,
-        link: countedLink
+    res.status(200).json({
+        message: 'Item retrieved successfully',
+        data: item
     })
 });
+
+
 
 
 const validateItem = (body) => {
@@ -116,6 +82,12 @@ const validateItem = (body) => {
         return "Type must be either note or link";
     }
 
+    if (type === 'note') {
+        if (!content || typeof content !== 'string') {
+            return "Content for a note is required";
+        }
+    }
+
     if (type === 'link') {
         if (!content || typeof content !== 'string' || !content.startsWith('http')) {
             return "Content for a link must start with http";
@@ -129,40 +101,37 @@ const validateItem = (body) => {
 router.post('/api/items', (req, res)=>{
     const validation = validateItem(req.body)
 
-    const nextId = items.length > 0 ? Math.max(...items.map((el) => el.id)) + 1 : 1;
-
-
-
     if(validation){
         return res.status(400).json({
             message: validation
         })
     };
 
-    const newItem = {
-        id: nextId,
-        title: req.body.title,
-        type: req.body.type,
-        content: req.body.content
 
+    
+        const info = statements.insert.run(req.body.title, req.body.type, req.body.content)
+
+    const newItem = {
+        id: info.lastInsertRowid,
+        title: req.body,
+        type: req.body,
+        content: req.body
     };
 
-    items.push(newItem);
 
     res.status(201).json({
         message: 'New Item created successfully',
         data: newItem
-    });
+    });   
+    
 });
 
 
 router.put('/api/items/:id', (req, res)=>{
-
-    const id = Number(req.params.id);
-
+    const id = Number(req.params.id)
     const validation = validateItem(req.body)
-
-    const item = items.find((el)=>el.id === id)
+    
+    const item = statements.getById.get(id)
 
     if(!item){
         return res.status(404).json({
@@ -176,32 +145,43 @@ router.put('/api/items/:id', (req, res)=>{
         })
     }
 
-    item.title = req.body.title;
-    item.type = req.body.type;
-    item.content = req.body.content;
 
-    res.status(201).json({
+        statements.update.run(req.body.title, req.body.type, req.body.content, req.params.id)
+
+        const updatedItem ={
+            title: req.body,
+            type: req.body,
+            content: req.body
+        }
+
+         res.status(200).json({
         message: 'Item updated successfully',
-        data: item
+        data: updatedItem
     })
+   
 });
 
 
 router.delete('/api/items/:id', (req, res) =>{
     const id = Number(req.params.id)
-    const item = items.findIndex((el)=> el.id === id);
 
-    if(item === -1){
+    const item = statements.getById.get(id)
+
+    if(!item){
         return res.status(404).json({
             message: 'Item not found'
         })
     };
 
-    items.splice(item, 1);
 
-    res.status(200).json({
+
+        statements.delete.run(req.params.id)
+
+        res.status(200).json({
         message: 'Item deleted successfully'
     });
+    
 })
+
 
 module.exports = router
